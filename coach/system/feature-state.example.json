@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "code_complete": true,
+  "installed": false,
+  "enabled": false,
+  "controller_version": "1.1.0",
+  "controller_path": "%LOCALAPPDATA%\\NihongoCoachController\\NihongoCoachController.ps1",
+  "last_test_at": null,
+  "tests": {
+    "build": false,
+    "rules": false,
+    "preflight": false,
+    "keep_awake": false,
+    "lock_remote": false,
+    "shutdown_abort": false,
+    "actual_shutdown": false
+  },
+  "automated_tests": {
+    "last_run_at": null,
+    "passed": 0,
+    "failed": 0
+  },
+  "note": "개인 PC에서 컨트롤러 설치와 실제 검증을 마친 뒤 feature-state.json으로 복사하고 enabled를 설정하세요."
+}

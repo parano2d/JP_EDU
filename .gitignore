@@ -1,0 +1,73 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/tools/nihongo-sheet/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/.vinext/
+/out/
+
+# misc
+.DS_Store
+*.pem
+*.log
+__pycache__/
+*.py[cod]
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+next-env.d.ts
+/dist/
+/.wrangler/
+/outputs/
+/work/
+/.runtime/
+/runtime/
+/etc/
+/build/*.log
+/.openai/.openai/
+
+# Personal learning state and generated artifacts
+/coach/data/*.db
+/coach/data/*.db-*
+/coach/data/backups/
+/coach/data/profile.json
+/coach/data/export-manifest.json
+/coach/backups/
+/coach/logs/
+/coach/system/state/
+/coach/system/feature-state.json
+/coach/N3_*학습관리표.xlsx
+/coach/srs/cards.json
+/coach/srs/review-log.jsonl
+/coach/navigation/session-state.json
+/coach/learning/handoff.md
+/scripts/verify-migration.mjs
+/coach/content/vendor/
+/coach/content/generated/
+/dev-server*.log
+/dev-check*.log
+/*-server*.log
