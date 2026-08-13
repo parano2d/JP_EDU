@@ -89,6 +89,7 @@ button { color:inherit; }
 .profile-message { margin:12px 0 0; padding:11px 13px; border-left:4px solid var(--teal); background:#eef7f4; color:var(--ink); font-size:12px; }
 .profile-list-section,.profile-form,.backup-section { margin-top:18px; padding:18px; border:1px solid var(--line); background:var(--paper-2); }
 .profile-section-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:12px; }
+.backup-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .profile-section-heading span { color:var(--teal); font-size:10px; font-weight:900; letter-spacing:.08em; }
 .profile-section-heading h3 { margin:4px 0 0; font:750 21px "Yu Mincho","Noto Serif KR",serif; }
 .profile-section-heading button,.profile-list button,.backup-list button { border:1px solid var(--teal); background:#fff; color:var(--teal); padding:8px 11px; font-size:11px; font-weight:850; cursor:pointer; }
