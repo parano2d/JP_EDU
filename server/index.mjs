@@ -1270,6 +1270,62 @@ function cardWithLearningPractice(id) {
   }
 }
 
+export function buildStaticCatalog() {
+  const db = openDatabase({ dbPath });
+  try {
+    const allCards = listCards(db)
+      .filter((candidate) => !candidate.suspended)
+      .map((candidate) => ({ ...candidate, tags_json: JSON.stringify(candidate.tags || []) }));
+    const cardsByDeck = new Map(
+      ["vocabulary", "kanji", "grammar", "line_error"].map((deck) => [
+        deck,
+        allCards.filter((card) => card.deck === deck),
+      ]),
+    );
+    const usageGuides = new Map(
+      db.prepare("SELECT card_id,guide_json FROM word_usage_profiles").all().map((row) => {
+        try { return [row.card_id, JSON.parse(row.guide_json)]; }
+        catch { return [row.card_id, null]; }
+      }),
+    );
+
+    const cards = allCards.map((card) => {
+      const candidates = (cardsByDeck.get(card.deck) || []).filter((candidate) => candidate.id !== card.id);
+      const facets = card.deck === "vocabulary" ? ["reading", "meaning", "form"] : ["default"];
+      const tests = Object.fromEntries(facets.map((facet) => {
+        const generated = testPrompt(card, candidates, { facet: facet === "default" ? null : facet });
+        return [facet, generated];
+      }));
+      return {
+        id: card.id,
+        deck: card.deck,
+        cardType: card.card_type,
+        front: card.front,
+        back: card.back,
+        tags: card.tags || [],
+        due: card.due,
+        lapses: card.lapses || 0,
+        source: card.source || "",
+        teaching: {
+          practice: learningPractice(card, candidates),
+          kanjiComposition: kanjiComposition(card, allCards),
+          vocabularyRelations: vocabularyRelations(card, allCards),
+          usageGuide: card.deck === "vocabulary" ? usageGuides.get(card.id) || null : null,
+        },
+        tests,
+      };
+    });
+
+    return {
+      version: 1,
+      generatedAt: timestampKst(),
+      cards,
+    };
+  } finally {
+    db.close();
+  }
+}
+
 function overview(date = todayKst(), curriculumDay = null) {
   const dueArgs = ["due", "--date", date];
   if (curriculumDay) dueArgs.push("--curriculum-day", String(curriculumDay));

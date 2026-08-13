@@ -5,6 +5,7 @@ import { kanaToHangul, toHiragana } from "../coach/content/reading-aids.mjs";
 import { arrangePracticeOptions } from "../coach/content/practice-options.mjs";
 
 const API = process.env.NEXT_PUBLIC_NIHONGO_API || "http://127.0.0.1:4174";
+const BROWSER_STORAGE_MODE = API === "__JP_N3_BROWSER__";
 const STUDY_SESSION_KEY = "jp-n3-edu-study-open";
 
 type Profile = {
@@ -579,6 +580,10 @@ function teachingHeadword(card: Card, lines: { label: string; value: string }[])
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (BROWSER_STORAGE_MODE) {
+    const { browserApi } = await import("./browser-api");
+    return browserApi<T>(path, init);
+  }
   const response = await fetch(`${API}${path}`, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
   const value = await response.json();
   if (!response.ok) throw new Error(value.error || "요청을 처리하지 못했습니다.");
@@ -853,7 +858,7 @@ export default function Home() {
           <button className={`nav-item ${activeView === "progress" ? "active" : ""}`} onClick={() => setActiveView("progress")}><span>진도</span><small>進度</small></button>
           <button className={`nav-item ${activeView === "errors" ? "active" : ""}`} onClick={() => setActiveView("errors")}><span>오답</span><small>復習</small></button>
         </nav>
-        <div className="sidebar-note"><span>DB</span><p>revision {data?.database.metadata.db_revision || "-"}</p><small>로컬 저장 정상</small></div>
+        <div className="sidebar-note"><span>{BROWSER_STORAGE_MODE ? "LOCAL" : "DB"}</span><p>revision {data?.database.metadata.db_revision || "-"}</p><small>{BROWSER_STORAGE_MODE ? "브라우저 자동 저장" : "로컬 저장 정상"}</small></div>
       </aside>
 
       <main className="main-content">
@@ -1667,6 +1672,7 @@ function ProfileDialog({ profile, onClose, onChanged }: { profile: Profile; onCl
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const backupFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -1712,9 +1718,28 @@ function ProfileDialog({ profile, onClose, onChanged }: { profile: Profile; onCl
     finally { setBusy(false); }
   }
 
+  async function importBackup(file?: File) {
+    if (!file) return;
+    if (!window.confirm("이 백업 파일로 브라우저의 현재 학습 상태를 교체할까요?")) return;
+    setBusy(true); setMessage("");
+    try {
+      const { importBrowserBackup } = await import("./browser-api");
+      const restored = await importBrowserBackup(file);
+      const profiles = await api<{ profiles: ProfileManager }>("/api/profiles");
+      setManager(profiles.profiles);
+      setForm(profiles.profiles.active);
+      onChanged(restored);
+      setMessage("백업 파일을 복원하고 저장 상태를 재검증했습니다.");
+    } catch (reason) { setMessage(reason instanceof Error ? reason.message : "백업 파일 복원에 실패했습니다."); }
+    finally {
+      setBusy(false);
+      if (backupFileRef.current) backupFileRef.current.value = "";
+    }
+  }
+
   const activeProfiles = manager?.items.filter((item) => !item.archived) || [];
   return <div className="study-overlay" role="dialog" aria-modal="true" aria-label="프로필 및 백업 관리"><div className="profile-dialog profile-manager"><header><div className="dialog-heading"><BackButton label="설정 닫기" onClick={onClose} className="dialog-back-button" /><p className="eyebrow">LOCAL PROFILE · VERSION 1.0</p><h2>프로필별 학습 관리</h2></div><button type="button" className="close-button" onClick={onClose} aria-label="프로필 설정 닫기">×</button></header>
-    <p className="privacy-note">로그인 없이 이 PC의 로컬 데이터베이스에서 프로필별 카드·복습·오답·진도를 서로 분리해 관리합니다.</p>
+    <p className="privacy-note">{BROWSER_STORAGE_MODE ? "로그인 없이 이 브라우저의 IndexedDB에 프로필별 카드·복습·오답·진도를 자동 저장합니다. 다른 기기로 옮길 때는 백업 파일을 사용하세요." : "로그인 없이 이 PC의 로컬 데이터베이스에서 프로필별 카드·복습·오답·진도를 서로 분리해 관리합니다."}</p>
     {message && <p className="profile-message" role="status">{message}</p>}
     <section className="profile-list-section"><div className="profile-section-heading"><div><span>학습자</span><h3>프로필 선택</h3></div><button type="button" onClick={() => { setCreating(true); setForm({ ...profile, id: 0, name: "새 학습자", archived: false, courseStart: new Date().toISOString().slice(0, 10), createdAt: "", updatedAt: "", lastUsedAt: "" }); }}>새 프로필</button></div>
       <div className="profile-list">{activeProfiles.map((item) => <article key={item.id} className={item.id === manager?.activeId ? "active" : ""}><div><b>{item.name}</b><span>{item.goal}</span><small>첫 테스트 {item.testedCards}장 · 재학습 {item.relearningCards}장</small></div><div>{item.id === manager?.activeId ? <em>사용 중</em> : <button type="button" disabled={busy} onClick={() => void change("switch", { profileId: item.id })}>전환</button>}{item.id !== manager?.activeId && activeProfiles.length > 1 && <button type="button" className="archive-profile" disabled={busy} onClick={() => void change("archive", { profileId: item.id })}>보관</button>}</div></article>)}</div>
@@ -1723,7 +1748,7 @@ function ProfileDialog({ profile, onClose, onChanged }: { profile: Profile; onCl
       <div className="profile-form-grid"><label>표시 이름<input required value={form.name} maxLength={20} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label>학습 시작일<input type="date" required value={form.courseStart} onChange={(event) => setForm({ ...form, courseStart: event.target.value })} /></label><label className="wide-field">목표<input required value={form.goal} maxLength={50} onChange={(event) => setForm({ ...form, goal: event.target.value })} /></label><label className="wide-field">학습 초점<input required value={form.focus} maxLength={50} onChange={(event) => setForm({ ...form, focus: event.target.value })} /></label><label>하루 단어<input type="number" min={1} max={100} value={form.dailyVocabulary} onChange={(event) => setForm({ ...form, dailyVocabulary: Number(event.target.value) })} /></label><label>하루 한자<input type="number" min={1} max={40} value={form.dailyKanji} onChange={(event) => setForm({ ...form, dailyKanji: Number(event.target.value) })} /></label></div>
       <button className="primary-button wide" disabled={busy}>{creating ? "프로필 생성 후 전환" : "현재 프로필 저장"}</button>
     </form>
-    <section className="backup-section"><div className="profile-section-heading"><div><span>LOCAL BACKUP</span><h3>자동 백업·복원</h3></div><button type="button" disabled={busy} onClick={() => void backup("create")}>지금 백업</button></div><p>앱 시작 시 하루 한 번 자동 백업하며, 복원 전에도 안전 백업을 생성합니다.</p>
+    <section className="backup-section"><div className="profile-section-heading"><div><span>LOCAL BACKUP</span><h3>{BROWSER_STORAGE_MODE ? "백업 파일·복원" : "자동 백업·복원"}</h3></div><div className="backup-actions"><button type="button" disabled={busy} onClick={() => void backup("create")}>{BROWSER_STORAGE_MODE ? "백업 파일 저장" : "지금 백업"}</button>{BROWSER_STORAGE_MODE && <><button type="button" disabled={busy} onClick={() => backupFileRef.current?.click()}>백업 파일 가져오기</button><input ref={backupFileRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importBackup(event.target.files?.[0])} /></>}</div></div><p>{BROWSER_STORAGE_MODE ? "학습 중에는 브라우저에 자동 저장됩니다. 브라우저 데이터 삭제나 기기 변경에 대비해 정기적으로 JSON 백업 파일을 내려받으세요." : "앱 시작 시 하루 한 번 자동 백업하며, 복원 전에도 안전 백업을 생성합니다."}</p>
       <div className="backup-list">{manager?.backups.slice(0, 5).map((item) => <article key={item.filename} className={item.ok ? "" : "invalid"}><div><b>{item.filename}</b><span>{item.ok ? `무결성 정상 · 카드 ${item.cards || 0}장 · 프로필 ${item.profiles || 0}개` : item.error}</span><small>{item.modifiedAt ? new Date(item.modifiedAt).toLocaleString("ko-KR") : "검증 실패"}{item.bytes ? ` · ${(item.bytes / 1024 / 1024).toFixed(1)}MB` : ""}</small></div>{item.ok && <button type="button" disabled={busy} onClick={() => void backup("restore", item.filename)}>복원</button>}</article>) || <div className="empty-state">백업 기록을 불러오는 중입니다.</div>}</div>
     </section>
   </div></div>;

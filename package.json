@@ -9,6 +9,8 @@
     "postinstall": "node scripts/patch-vinext-windows-static-cache.mjs",
     "dev": "vinext dev",
     "build": "vinext build",
+    "build:pages": "node scripts/build-pages-catalog.mjs && vite build --config vite.pages.config.ts && node scripts/validate-pages-build.mjs",
+    "preview:pages": "vite preview --config vite.pages.config.ts --outDir dist-pages",
     "start": "vinext start --hostname 127.0.0.1 --port 3000",
     "start:dev": "vinext dev --hostname 127.0.0.1 --port 3000",
     "start:production": "vinext start --hostname 127.0.0.1 --port 3000",
@@ -17,7 +19,7 @@
     "content:reading-layouts": "node coach/content/build-vocabulary-reading-layouts.mjs",
     "content:audit": "node coach/content/full-content-audit.mjs",
     "test": "npm run build && node --test tests/*.test.mjs coach/content/*.test.mjs coach/srs/*.test.mjs",
-    "lint": "eslint . --ignore-pattern dist --ignore-pattern .next --ignore-pattern coach"
+    "lint": "eslint . --ignore-pattern dist --ignore-pattern dist-pages --ignore-pattern .next --ignore-pattern coach"
   },
   "dependencies": {
     "next": "16.2.6",
